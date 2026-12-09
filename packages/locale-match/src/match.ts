@@ -1,4 +1,4 @@
-import { tagAllowed, type ScriptGuard, type TagSource } from './guards.js';
+import { chineseScript, tagAllowed, type ScriptGuard, type TagSource } from './guards.js';
 
 /**
  * Tag matching.
@@ -38,8 +38,8 @@ function canonical(supported: readonly string[]): Map<string, string> {
  *
  * Order: exact match, then progressive truncation (`zh-Hant-TW` →
  * `zh-Hant` → `zh`), then the sideways step to any locale sharing the
- * base language — first in YOUR list order, so you control the
- * tie-break by how you write `supported`.
+ * base language. Chinese tags with a known script prefer locales with
+ * that script; otherwise, and for ties, your supported order wins.
  */
 export function matchLocale<L extends string>(
   tag: string | null | undefined,
@@ -67,6 +67,16 @@ export function matchLocale<L extends string>(
 
   const base = parts[0] ?? '';
   if (!base) return null;
+
+  // If both Chinese scripts are published, the auto guard allows both.
+  // Prefer a matching script before considering an arbitrary region.
+  const script = chineseScript(t);
+  if (script) {
+    for (const [key, locale] of map) {
+      if (chineseScript(key) === script) return locale;
+    }
+  }
+
   for (const locale of supported) {
     if ((locale.toLowerCase().split('-')[0] ?? '') === base) return locale;
   }
