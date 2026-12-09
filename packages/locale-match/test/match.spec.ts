@@ -55,6 +55,29 @@ describe('the Chinese trap', () => {
     expect(matchAcceptLanguage('zh-CN', simplified, { guards })).toBe('zh-CN');
   });
 
+  it('serves Simplified Chinese to zh-SG browsers when zh-TW is listed first', () => {
+    const resolver = createLocaleResolver({
+      supported: ['zh-TW', 'zh-CN', 'en'],
+      fallback: 'en',
+    });
+    expect(resolver.resolve({ browserLanguages: ['zh-SG', 'en'] }).locale).toBe('zh-CN');
+  });
+
+  it('serves Traditional Chinese to zh-Hant-HK headers when zh-CN is listed first', () => {
+    const resolver = createLocaleResolver({
+      supported: ['zh-CN', 'zh-TW', 'en'],
+      fallback: 'en',
+    });
+    expect(resolver.resolve({ acceptLanguage: 'zh-Hant-HK,en;q=0.8' }).locale).toBe('zh-TW');
+  });
+
+  it('keeps supported order for bare Chinese and equally suitable locales', () => {
+    const supported = ['zh-CN', 'zh-HK', 'zh-TW', 'en'] as const;
+    expect(matchLocale('zh', supported)).toBe('zh-CN');
+    expect(matchLocale('zh-MO', supported)).toBe('zh-HK');
+    expect(matchLocale('zh-TW', supported)).toBe('zh-TW');
+  });
+
   it('installs no guard when both scripts, or neither, are published', () => {
     expect(guardsFor(['zh-CN', 'zh-TW', 'en'])).toEqual([]);
     expect(guardsFor(['ko', 'en'])).toEqual([]);
