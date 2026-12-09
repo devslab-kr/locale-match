@@ -140,8 +140,10 @@ default, and refuse to for the languages where script — not region — separat
 the readers.**
 
 Order of attempts: exact match, then progressive truncation (`zh-Hant-TW` to
-`zh-Hant` to `zh`), then sideways to any locale sharing the base language, in
-*your* `supported` order.
+`zh-Hant` to `zh`), then sideways to a locale sharing the base language. When
+the Chinese script is known, the sideways step prefers a locale with the same
+script: `zh-SG` can match `zh-CN` even when `zh-TW` is listed first. Otherwise,
+and for ties, your `supported` order still wins.
 
 ## Precedence
 
