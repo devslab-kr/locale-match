@@ -25,7 +25,7 @@ export interface LocaleResolution<L extends string> {
 }
 
 export interface ResolverConfig<L extends string> {
-  /** Locales you publish. Order matters: first wins a sideways match. */
+  /** Locales you publish. Order breaks ties among sideways matches. */
   supported: readonly L[];
   /** Used when nothing matches. */
   fallback: L;
