@@ -109,6 +109,13 @@ export function defineScriptGuard(spec: {
 const TRADITIONAL = /^zh-(hant|tw|hk|mo)\b/;
 const SIMPLIFIED = /^zh-(hans|cn|sg|my)\b/;
 
+/** Recognize the same Chinese script subtags and region hints as the guard. */
+export function chineseScript(tag: string): 'traditional' | 'simplified' | null {
+  if (TRADITIONAL.test(tag)) return 'traditional';
+  if (SIMPLIFIED.test(tag)) return 'simplified';
+  return null;
+}
+
 /**
  * The built-in Chinese guard. Pass the script YOU publish.
  *
@@ -140,9 +147,9 @@ export function guardsFor(supported: readonly string[]): ScriptGuard[] {
   let traditional = false;
   let simplified = false;
   for (const locale of supported) {
-    const t = locale.trim().toLowerCase();
-    if (TRADITIONAL.test(t)) traditional = true;
-    else if (SIMPLIFIED.test(t)) simplified = true;
+    const script = chineseScript(locale.trim().toLowerCase());
+    if (script === 'traditional') traditional = true;
+    else if (script === 'simplified') simplified = true;
   }
   if (traditional === simplified) return []; // both, or neither
   return [chineseGuard(traditional ? 'traditional' : 'simplified')];
