@@ -3,6 +3,16 @@
 All notable changes to this project are documented here. The packages share one
 version number, so an entry covers every package unless it says otherwise.
 
+## Unreleased
+
+### Fixed
+
+- **core** `zh-Hant-TW` and `zh-cmn-Hant-TW` match `zh-TW` even when `zh-HK` is
+  listed first. The region was dropped, so Taiwanese readers whose browser names
+  the script got the first Traditional locale in the list.
+  / `zh-Hant-TW`처럼 문자까지 적은 태그가 지역을 무시하고 목록의 첫 번째 번체
+  로케일로 가던 문제를 고쳤습니다. 이제 `zh-TW`로 매칭됩니다.
+
 ## 0.2.0
 
 ### Added
