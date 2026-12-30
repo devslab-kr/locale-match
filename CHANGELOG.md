@@ -3,7 +3,7 @@
 All notable changes to this project are documented here. The packages share one
 version number, so an entry covers every package unless it says otherwise.
 
-## Unreleased
+## 0.2.1
 
 ### Fixed
 
