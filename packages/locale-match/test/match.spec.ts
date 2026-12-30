@@ -6,6 +6,7 @@ import {
   guardsFor,
   matchAcceptLanguage,
   matchLocale,
+  matchRankedTags,
   parseAcceptLanguage,
 } from '../src/index.js';
 
@@ -85,7 +86,7 @@ describe('the Chinese trap', () => {
     expect(resolver.fromTag('zh-Latn-CN')).toBeNull();
     expect(resolver.fromTag('zh-cmn')).toBe('zh-HK'); // still undeclared
     // Ranked: naming Traditional this way counts, leaving it out does not.
-    expect(resolver.fromAcceptLanguage('zh-cmn-Hant-TW')).toBe('zh-HK');
+    expect(resolver.fromAcceptLanguage('zh-cmn-Hant-TW')).toBe('zh-TW');
     expect(resolver.fromAcceptLanguage('zh-cmn-Hans-CN,zh-cmn;q=0.9')).toBeNull();
     // An explicit script outranks the region behind it.
     expect(resolver.fromTag('zh-Hans-HK')).toBeNull();
@@ -93,6 +94,24 @@ describe('the Chinese trap', () => {
     const both = ['zh-TW', 'zh-CN'] as const;
     expect(matchLocale('zh-cmn-Hans-SG', both)).toBe('zh-CN');
     expect(chineseGuard('simplified').classify('zh-Hant-CN')).toBe('unsupported');
+  });
+
+  it('keeps the region when a script or extended subtag sits before it', () => {
+    const supported = ['ko', 'zh-HK', 'zh-TW', 'en'] as const;
+    const ranked = (tag: string) =>
+      matchRankedTags([tag], supported, { guards: guardsFor(supported) });
+    expect(ranked('zh-Hant-TW')).toBe('zh-TW');
+    expect(ranked('zh-cmn-Hant-TW')).toBe('zh-TW');
+    expect(ranked('zh-Hant-HK')).toBe('zh-HK');
+    expect(ranked('zh-Hant-TW-u-ca-roc')).toBe('zh-TW');
+    // No such region published: your order still decides.
+    expect(ranked('zh-Hant-MO')).toBe('zh-HK');
+    expect(ranked('zh-Hant')).toBe('zh-HK');
+    // `tw` inside an extension is not a region.
+    expect(ranked('zh-Hant-x-tw')).toBe('zh-HK');
+    // Works the other way round, and script still beats region.
+    expect(matchLocale('zh-TW', ['zh-Hant-HK', 'zh-Hant-TW'])).toBe('zh-Hant-TW');
+    expect(matchLocale('zh-Hant-SG', ['zh-SG', 'zh-TW'])).toBe('zh-TW');
   });
 
   it('installs no guard when both scripts, or neither, are published', () => {

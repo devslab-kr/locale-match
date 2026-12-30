@@ -34,12 +34,21 @@ function canonical(supported: readonly string[]): Map<string, string> {
 }
 
 /**
+ * The region subtag of a normalized tag (`zh-cmn-hant-tw` → `tw`), or null.
+ * Read only from its own position, so `zh-hant-x-tw` has none.
+ */
+function regionOf(tag: string): string | null {
+  return /^[a-z]{2,8}(?:-[a-z]{3}){0,3}(?:-[a-z]{4})?-([a-z]{2}|\d{3})(?=-|$)/.exec(tag)?.[1] ?? null;
+}
+
+/**
  * Best supported locale for ONE tag, or null.
  *
  * Order: exact match, then progressive truncation (`zh-Hant-TW` →
  * `zh-Hant` → `zh`), then the sideways step to any locale sharing the
  * base language. Chinese tags with a known script prefer locales with
- * that script; otherwise, and for ties, your supported order wins.
+ * that script, and among those the same region (`zh-Hant-TW` → `zh-TW`);
+ * otherwise, and for ties, your supported order wins.
  */
 export function matchLocale<L extends string>(
   tag: string | null | undefined,
@@ -69,12 +78,15 @@ export function matchLocale<L extends string>(
   if (!base) return null;
 
   // If both Chinese scripts are published, the auto guard allows both.
-  // Prefer a matching script before considering an arbitrary region.
+  // Prefer a matching script before considering an arbitrary region, then
+  // the reader's own region within that script: truncation drops the region
+  // of `zh-Hant-TW` before it can ever meet `zh-TW`.
   const script = chineseScript(t);
   if (script) {
-    for (const [key, locale] of map) {
-      if (chineseScript(key) === script) return locale;
-    }
+    const sameScript = [...map].filter(([key]) => chineseScript(key) === script);
+    const region = regionOf(t);
+    const hit = sameScript.find(([key]) => region && regionOf(key) === region) ?? sameScript[0];
+    if (hit) return hit[1];
   }
 
   for (const locale of supported) {
