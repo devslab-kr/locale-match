@@ -45,6 +45,14 @@ request, in a SPA it is the browser. Pass `initial` when you have a
 server-resolved answer and the plugin will not detect at all — which is what
 lets a server-rendered app hydrate without the language changing mid-paint.
 
+If the server found nothing and used the fallback, `isFallback` is still false,
+because the client cannot tell. Pass `initialSource` too (the `source` that
+`resolve()` returned) and it is reported correctly.
+
+`setLocale` remembers the choice in `localStorage`, which a server cannot read.
+When you resolve on a server, also write the cookie it reads:
+`document.cookie = resolver.persistCookie(locale)`.
+
 Using Nuxt? [`@devslab/locale-match-nuxt`](https://www.npmjs.com/package/@devslab/locale-match-nuxt)
 wires the SSR half for you.
 

@@ -2,6 +2,7 @@ import {
   createLocaleResolver,
   type LocaleResolution,
   type LocaleResolver,
+  type LocaleSource,
   type ResolveInput,
   type ResolverConfig,
 } from '@devslab/locale-match';
@@ -48,6 +49,12 @@ export interface LocalePluginOptions<L extends string> extends ResolverConfig<L>
    * how you avoid a hydration mismatch.
    */
   initial?: L | null;
+  /**
+   * How `initial` was arrived at, from the resolution that produced it.
+   * Default `'stored'`. Pass it so `source` and `isFallback` stay
+   * truthful when the server found nothing and used the fallback.
+   */
+  initialSource?: LocaleSource;
   /** Extra inputs for the first resolve, when `initial` is not given. */
   input?: ResolveInput;
 }
@@ -56,7 +63,7 @@ export function createLocalePlugin<L extends string>(options: LocalePluginOption
   const resolver = createLocaleResolver(options);
 
   const first: LocaleResolution<L> = options.initial
-    ? { locale: options.initial, source: 'stored', shouldPersist: false }
+    ? { locale: options.initial, source: options.initialSource ?? 'stored', shouldPersist: false }
     : options.input
       ? resolver.resolve(options.input)
       : resolver.resolveInBrowser();

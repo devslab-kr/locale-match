@@ -2,6 +2,7 @@ import {
   createLocaleResolver,
   type LocaleResolution,
   type LocaleResolver,
+  type LocaleSource,
   type ResolveInput,
   type ResolverConfig,
 } from '@devslab/locale-match';
@@ -12,6 +13,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -56,6 +58,12 @@ export interface LocaleProviderProps<L extends string> extends ResolverConfig<L>
    * one-frame flash on a server-rendered page.
    */
   initial?: L | null;
+  /**
+   * How `initial` was arrived at, from the resolution that produced it.
+   * Default `'stored'`. Pass it so `source` and `isFallback` stay
+   * truthful when the server found nothing and used the fallback.
+   */
+  initialSource?: LocaleSource;
   /** Extra inputs for detection, when `initial` is not given. */
   input?: ResolveInput;
 }
@@ -63,6 +71,7 @@ export interface LocaleProviderProps<L extends string> extends ResolverConfig<L>
 export function LocaleProvider<L extends string>({
   children,
   initial,
+  initialSource,
   input,
   ...config
 }: LocaleProviderProps<L>) {
@@ -71,34 +80,44 @@ export function LocaleProvider<L extends string>({
   const cookieName = config.cookieName;
   const storageKey = config.storageKey;
 
+  // Compared by content: `supported={['ko', 'en']}` written inline is a new
+  // array on every render, and must not count as a new configuration.
+  const configKey = JSON.stringify([supported, fallback, cookieName, storageKey]);
   const resolver = useMemo(
     () => createLocaleResolver<L>({ supported, fallback, guards, cookieName, storageKey }),
-    [supported, fallback, guards, cookieName, storageKey],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [configKey, guards],
   );
+  const chosen = useRef<L | null>(null);
 
   // First render agrees with the server. See the note at the top.
   const [resolution, setResolution] = useState<
     Pick<LocaleResolution<L>, 'locale' | 'source'>
   >(() =>
     initial
-      ? { locale: initial, source: 'stored' }
+      ? { locale: initial, source: initialSource ?? 'stored' }
       : { locale: fallback, source: 'fallback' },
   );
 
   useEffect(() => {
     if (initial) return;
+    if (chosen.current && resolver.supported.includes(chosen.current)) {
+      setResolution({ locale: chosen.current, source: 'stored' });
+      return;
+    }
     const next = input ? resolver.resolve(input) : resolver.resolveInBrowser();
     setResolution({ locale: next.locale, source: next.source });
-    // `input` is intentionally not a dependency: detection is a
-    // once-per-mount decision, and re-running it would fight a reader
-    // who has since chosen a language.
+    // `input` and `resolver` are intentionally not dependencies: detection
+    // is a once-per-configuration decision, and re-running it would fight
+    // a reader who has since chosen a language.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resolver, initial]);
+  }, [configKey, initial]);
 
   const setLocale = useCallback(
     (next: string) => {
       const matched = resolver.fromTag(next);
       if (!matched) return;
+      chosen.current = matched;
       setResolution({ locale: matched, source: 'stored' });
       resolver.persist(matched);
     },
@@ -109,12 +128,12 @@ export function LocaleProvider<L extends string>({
     () => ({
       locale: resolution.locale,
       source: resolution.source,
-      supported,
+      supported: resolver.supported,
       setLocale,
       isFallback: resolution.source === 'fallback',
       resolver,
     }),
-    [resolution, supported, setLocale, resolver],
+    [resolution, setLocale, resolver],
   );
 
   return createElement(

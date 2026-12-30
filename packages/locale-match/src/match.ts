@@ -1,4 +1,4 @@
-import { chineseScript, tagAllowed, type ScriptGuard, type TagSource } from './guards.js';
+import { chineseScript, normalizeTag, tagAllowed, type ScriptGuard, type TagSource } from './guards.js';
 
 /**
  * Tag matching.
@@ -27,7 +27,7 @@ export interface MatchOptions {
 function canonical(supported: readonly string[]): Map<string, string> {
   const map = new Map<string, string>();
   for (const locale of supported) {
-    const key = locale.trim().toLowerCase();
+    const key = normalizeTag(locale);
     if (key && !map.has(key)) map.set(key, locale);
   }
   return map;
@@ -47,7 +47,7 @@ export function matchLocale<L extends string>(
   options: MatchOptions = {},
 ): L | null {
   if (!tag) return null;
-  const t = tag.trim().toLowerCase();
+  const t = normalizeTag(tag);
   if (!t) return null;
 
   const guards = options.guards ?? [];
@@ -78,7 +78,7 @@ export function matchLocale<L extends string>(
   }
 
   for (const locale of supported) {
-    if ((locale.toLowerCase().split('-')[0] ?? '') === base) return locale;
+    if ((normalizeTag(locale).split('-')[0] ?? '') === base) return locale;
   }
   return null;
 }
@@ -92,16 +92,18 @@ export interface RankedTag {
  * BCP 47 shape, loosely: a 2-8 letter primary subtag, then alphanumeric
  * subtags. Loose enough to pass anything real, strict enough that a
  * malformed header like `en,;q=0.5,q=0.3` cannot smuggle `q=0.3` in as
- * if it were a language.
+ * if it were a language. Underscores pass for the same reason they do in
+ * `normalizeTag`.
  */
-const WELL_FORMED_TAG = /^[a-z]{2,8}(-[a-z0-9]{1,8})*$/i;
+const WELL_FORMED_TAG = /^[a-z]{2,8}([-_][a-z0-9]{1,8})*$/i;
 
 /**
  * Parse an `Accept-Language` header into tags, best first.
  *
  * q-values are read "properly enough": sorted by q descending, ties keep
  * header order (which is what browsers mean by it), `*` and `q=0`
- * dropped.
+ * dropped. Weights outside the grammar (`.5`, `0.8999`) keep their
+ * numeric value, capped at 1, rather than being promoted to first place.
  */
 export function parseAcceptLanguage(header: string | null | undefined): RankedTag[] {
   if (!header) return [];
@@ -112,8 +114,8 @@ export function parseAcceptLanguage(header: string | null | undefined): RankedTa
     if (!tag || tag === '*' || !WELL_FORMED_TAG.test(tag)) return;
     let q = 1;
     for (const param of params) {
-      const m = /^\s*q\s*=\s*(\d(?:\.\d{0,3})?)\s*$/i.exec(param);
-      if (m) q = Number(m[1]);
+      const m = /^\s*q\s*=\s*(\d+(?:\.\d*)?|\.\d+)\s*$/i.exec(param);
+      if (m) q = Math.min(1, Number(m[1]));
     }
     if (!(q > 0)) return;
     entries.push({ tag, q, order });

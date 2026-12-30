@@ -72,6 +72,60 @@ describe('<LocaleProvider>', () => {
     expect(screen.getByTestId('locale').textContent).toBe('ja');
   });
 
+  it('keeps the choice when a parent re-renders with inline config', () => {
+    // An array literal in JSX is a new array on every render. With ?lang= in
+    // the URL, re-detecting on that would undo the reader's choice.
+    window.history.replaceState(null, '', '/?lang=en');
+    const App = () => (
+      <LocaleProvider supported={['ko', 'en', 'ja']} fallback="ko" guards={[]}>
+        <Probe />
+      </LocaleProvider>
+    );
+    const { rerender } = render(<App />);
+    expect(screen.getByTestId('locale').textContent).toBe('en');
+    act(() => screen.getByText('ja').click());
+    rerender(<App />);
+    expect(screen.getByTestId('locale').textContent).toBe('ja');
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('detects again when the published locales really change', () => {
+    const App = ({ supported }: { supported: string[] }) => (
+      <LocaleProvider supported={supported} fallback="ko" input={{ acceptLanguage: 'fr' }}>
+        <Probe />
+      </LocaleProvider>
+    );
+    const { rerender } = render(<App supported={['ko', 'en']} />);
+    expect(screen.getByTestId('locale').textContent).toBe('ko');
+    rerender(<App supported={['ko', 'en', 'fr']} />);
+    expect(screen.getByTestId('locale').textContent).toBe('fr');
+  });
+
+  it('returns to the choice when its locale is published again', () => {
+    const App = ({ supported }: { supported: string[] }) => (
+      <LocaleProvider supported={supported} fallback="ko" input={{ acceptLanguage: 'ko' }}>
+        <Probe />
+      </LocaleProvider>
+    );
+    const { rerender } = render(<App supported={['ko', 'ja']} />);
+    act(() => screen.getByText('ja').click());
+    rerender(<App supported={['ko']} />);
+    expect(screen.getByTestId('locale').textContent).toBe('ko');
+    rerender(<App supported={['ko', 'ja']} />);
+    expect(screen.getByTestId('locale').textContent).toBe('ja');
+  });
+
+  it('keeps the source the server reported for initial', () => {
+    render(
+      <LocaleProvider supported={TRAD} fallback="ko" initial="ko" initialSource="fallback">
+        <Probe />
+      </LocaleProvider>,
+    );
+    expect(screen.getByTestId('fallback').textContent).toBe('true');
+    act(() => screen.getByText('ja').click());
+    expect(screen.getByTestId('fallback').textContent).toBe('false');
+  });
+
   it('throws a useful error outside the provider', () => {
     // React also logs the boundary-less error; silence it so a passing
     // run stays readable.

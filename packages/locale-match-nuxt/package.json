@@ -26,7 +26,7 @@
   "scripts": {
     "build": "nuxt-module-build build",
     "prepare:types": "nuxt-module-build prepare",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

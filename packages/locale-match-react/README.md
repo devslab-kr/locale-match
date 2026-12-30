@@ -56,11 +56,19 @@ The cost of doing it correctly is one frame of the fallback language before the
 swap. The way to avoid that frame is not a cleverer hook — it is resolving on
 the server and passing the answer in as `initial`.
 
+If the server found nothing and used the fallback, `isFallback` is still false,
+because the client cannot tell. Pass `initialSource` too (the `source` that
+`resolve()` returned) and it is reported correctly.
+
+`setLocale` remembers the choice in `localStorage`, which a server cannot read.
+When you resolve on a server, also write the cookie it reads:
+`document.cookie = resolver.persistCookie(locale)`.
+
 ## API
 
 | export | what |
 |---|---|
-| `<LocaleProvider {...config} initial? input?>` | takes everything `createLocaleResolver` takes, plus `initial` (a locale already resolved on the server) and `input` (explicit resolve inputs) |
+| `<LocaleProvider {...config} initial? initialSource? input?>` | takes everything `createLocaleResolver` takes, plus `initial` (a locale already resolved on the server), `initialSource` (how it was resolved) and `input` (explicit resolve inputs) |
 | `useLocale()` | `{ locale, source, supported, setLocale, isFallback, resolver }` |
 
 `setLocale` ignores unsupported values, including a tag your script guard

@@ -3,6 +3,43 @@
 All notable changes to this project are documented here. The packages share one
 version number, so an entry covers every package unless it says otherwise.
 
+## Unreleased
+
+### Added
+
+- **vue, react** `initialSource` (an option of `createLocalePlugin`, a prop of
+  `<LocaleProvider>`) says how `initial` was resolved, so `source` and `isFallback` stay truthful after a server render.
+  / 서버가 `initial`을 어떻게 정했는지 `initialSource`로 넘길 수 있습니다.
+
+### Fixed
+
+- **nuxt** `setLocale` was forgotten on every full page load: it wrote only
+  `localStorage`, which the server cannot read. It now also writes the
+  `cookieName` cookie, and carries over a choice already in `localStorage` from the
+  next page load. `cookieName: ''` turns the cookie off.
+  / `setLocale`로 고른 언어가 페이지를 새로 불러오면 사라지던 문제를 고쳤습니다.
+  이제 서버가 읽는 쿠키에도 저장합니다. `cookieName: ''`로 끌 수 있습니다.
+- **nuxt** `isFallback` was always false after a server render, `guards: []` had no
+  effect, and custom `guards` were dropped silently (now with a warning).
+  / 서버 렌더링 뒤 `isFallback`이 항상 false이던 문제와 `guards: []`가 무시되던
+  문제를 고쳤고, 전달할 수 없는 커스텀 가드는 경고로 알립니다.
+- **react** `supported={[...]}` written inline made every parent re-render detect
+  again, which could undo the reader's choice when `?lang=` was in the URL or
+  storage was blocked.
+  / `supported` 배열을 인라인으로 쓰면 부모가 다시 렌더링될 때마다 언어를 재감지해
+  독자의 선택을 되돌릴 수 있던 문제를 고쳤습니다.
+- **core** `zh-cmn-Hans-CN` and `zh-Latn-CN` count as Simplified, and
+  `zh-cmn-Hant-TW` as Traditional; a declared `zh-cmn-Hans-CN` used to get
+  Traditional text.
+  / `zh-cmn-Hans-CN` 같은 태그의 문자를 바르게 판별합니다.
+- **core** Malformed weights (`q=.5`, `q=0.8999`, `q=0.0000`) are read as numbers
+  capped at 1 instead of jumping to first place.
+  / 형식에 어긋난 q 값이 1순위로 올라가던 문제를 고쳤습니다.
+- **core** An unusable `stored` value no longer hides a valid cookie, quoted and
+  percent-encoded cookie values are read, and `zh_TW` matches `zh-TW`.
+  / 쓸 수 없는 `stored` 값이 올바른 쿠키를 가리지 않으며, 따옴표나 퍼센트
+  인코딩이 있는 쿠키 값과 `zh_TW` 표기도 인식합니다.
+
 ## 0.1.3
 
 ### Changed

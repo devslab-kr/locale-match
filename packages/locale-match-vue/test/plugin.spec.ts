@@ -10,6 +10,18 @@ describe('createLocalePlugin', () => {
     expect(state.isFallback.value).toBe(false);
   });
 
+  it('keeps the source the server reported for initial', () => {
+    const { state } = createLocalePlugin({
+      supported: TRAD,
+      fallback: 'ko',
+      initial: 'ko',
+      initialSource: 'fallback',
+    });
+    expect(state.isFallback.value).toBe(true);
+    state.setLocale('ko'); // now the reader has chosen it
+    expect(state.isFallback.value).toBe(false);
+  });
+
   it('resolves from explicit input when no initial is given', () => {
     const { state } = createLocalePlugin({
       supported: TRAD,
