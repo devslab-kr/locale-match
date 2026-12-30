@@ -247,6 +247,11 @@ from the request's own `Accept-Language` and cookie, serializes it into the
 payload, and the client agrees rather than re-detecting — so the page never
 changes language after it paints, and hydration cannot mismatch.
 
+`setLocale` writes the choice to the `locale` cookie (and `localStorage`), so the
+server renders the chosen language on the next full page load. The cookie is
+written only for a choice the reader made. Set `cookieName: ''` to use no cookie;
+a choice then lasts until the next full page load.
+
 Requires Nuxt 3.8 or newer.
 
 ## React
@@ -286,6 +291,11 @@ disagreeing on the first client render is a hydration mismatch, which React
 resolves by throwing the server's markup away. The cost is one frame of the
 fallback language before the swap. Pass `initial`, resolved on the server, and
 there is no frame to lose.
+
+`setLocale` remembers the choice in `localStorage`, which a server cannot read.
+When you resolve on a server, also write the cookie it reads:
+`document.cookie = resolver.persistCookie(locale)` (`resolver` comes from
+`useLocale()`).
 
 ## Next.js
 

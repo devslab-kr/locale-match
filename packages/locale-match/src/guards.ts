@@ -50,6 +50,14 @@ export interface ScriptGuard {
 export type TagSource = 'declared' | 'ranked';
 
 /**
+ * One spelling for comparing tags: lowercase, hyphens. `zh_TW` is how
+ * POSIX, Java and many databases write `zh-TW`.
+ */
+export function normalizeTag(tag: string): string {
+  return tag.trim().toLowerCase().replace(/_/g, '-');
+}
+
+/**
  * Is this tag allowed through, given the guards in force?
  * Tags in languages no guard governs always pass.
  */
@@ -58,7 +66,7 @@ export function tagAllowed(
   tag: string,
   source: TagSource,
 ): boolean {
-  const t = tag.trim().toLowerCase();
+  const t = normalizeTag(tag);
   if (!t) return false;
   const base = t.split('-')[0] ?? '';
   for (const guard of guards) {
@@ -72,7 +80,7 @@ export function tagAllowed(
 /**
  * Build a guard for any language whose script must be named.
  *
- * Both patterns are tested against the LOWERCASED tag. A tag in this
+ * Both patterns are tested against the LOWERCASED, hyphenated tag. A tag in this
  * language matching neither is `unspecified`.
  *
  * @example Serbian, publishing Latin only
@@ -93,7 +101,7 @@ export function defineScriptGuard(spec: {
   return {
     language,
     classify(tag: string): ScriptVerdict {
-      const t = tag.trim().toLowerCase();
+      const t = normalizeTag(tag);
       if (spec.supported.test(t)) return 'supported';
       if (spec.unsupported.test(t)) return 'unsupported';
       return 'unspecified';
@@ -105,9 +113,13 @@ export function defineScriptGuard(spec: {
  * Region subtags that imply a script, for the cases where the writer
  * did not spell out `Hant` / `Hans`. Macau and Hong Kong are Traditional;
  * Singapore and Malaysia are Simplified.
+ *
+ * Extended language subtags (`zh-cmn-Hans-CN`) and scripts that are
+ * neither (`zh-Latn-CN`) may sit in between and are stepped over.
  */
-const TRADITIONAL = /^zh-(hant|tw|hk|mo)\b/;
-const SIMPLIFIED = /^zh-(hans|cn|sg|my)\b/;
+const BEFORE_REGION = '^zh(?:-[a-z]{3}){0,3}(?:-(?!han[st]-)[a-z]{4})?';
+const TRADITIONAL = new RegExp(`${BEFORE_REGION}-(?:hant|tw|hk|mo)\\b`);
+const SIMPLIFIED = new RegExp(`${BEFORE_REGION}-(?:hans|cn|sg|my)\\b`);
 
 /** Recognize the same Chinese script subtags and region hints as the guard. */
 export function chineseScript(tag: string): 'traditional' | 'simplified' | null {
@@ -147,7 +159,7 @@ export function guardsFor(supported: readonly string[]): ScriptGuard[] {
   let traditional = false;
   let simplified = false;
   for (const locale of supported) {
-    const script = chineseScript(locale.trim().toLowerCase());
+    const script = chineseScript(normalizeTag(locale));
     if (script === 'traditional') traditional = true;
     else if (script === 'simplified') simplified = true;
   }

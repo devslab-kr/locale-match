@@ -78,11 +78,18 @@ export interface LocaleResolver<L extends string> {
 }
 
 function readCookie(header: string | null | undefined, name: string): string | null {
-  if (!header) return null;
+  if (!header || !name) return null;
   for (const part of header.split(';')) {
     const eq = part.indexOf('=');
     if (eq === -1) continue;
-    if (part.slice(0, eq).trim() === name) return part.slice(eq + 1).trim();
+    if (part.slice(0, eq).trim() !== name) continue;
+    // Other writers quote or percent-encode the value; `persistCookie` does not.
+    const value = part.slice(eq + 1).trim().replace(/^"(.*)"$/, '$1');
+    try {
+      return decodeURIComponent(value);
+    } catch {
+      return value;
+    }
   }
   return null;
 }
@@ -111,8 +118,8 @@ export function createLocaleResolver<L extends string>(
     const fromQuery = fromTag(input.query);
     if (fromQuery) return { locale: fromQuery, source: 'query', shouldPersist: true };
 
-    const storedTag = input.stored ?? readCookie(input.cookieHeader, cookieName);
-    const stored = fromTag(storedTag);
+    const stored =
+      fromTag(input.stored) ?? fromTag(readCookie(input.cookieHeader, cookieName));
     if (stored) return { locale: stored, source: 'stored', shouldPersist: false };
 
     const browser =

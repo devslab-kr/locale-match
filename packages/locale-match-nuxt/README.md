@@ -48,6 +48,25 @@ This module resolves during SSR, serializes the answer into the payload, and the
 client simply agrees rather than re-detecting — so there is no flash and no
 hydration mismatch.
 
+## Remembering the choice
+
+`setLocale` writes the choice to the `locale` cookie (and `localStorage`), so the
+server renders the chosen language on the next full page load. It is a
+first-party cookie kept for one year (`SameSite=Lax`), written only for a choice
+the reader made. Set `cookieName: ''` to use no cookie;
+a choice then lasts until the next full page load.
+
+A `?lang=` link outranks the cookie, so it keeps winning while it is in the URL.
+
+Prerendered pages (`nuxt generate`) have no request to read: they are built in the
+fallback language, and the client keeps that answer.
+
+## Script guards
+
+Guards are derived from `supported`. `guards: []` turns them off. Custom guards are
+functions and cannot be passed through `nuxt.config`; the module warns and keeps the
+automatic ones.
+
 ## License
 
 Apache-2.0 © devslab

@@ -78,6 +78,23 @@ describe('the Chinese trap', () => {
     expect(matchLocale('zh-TW', supported)).toBe('zh-TW');
   });
 
+  it('sees the script behind an extended language or a third script subtag', () => {
+    const resolver = createLocaleResolver({ supported: TRAD, fallback: 'ko' });
+    // Declared values: a Simplified reader must not land on Traditional.
+    expect(resolver.fromTag('zh-cmn-Hans-CN')).toBeNull();
+    expect(resolver.fromTag('zh-Latn-CN')).toBeNull();
+    expect(resolver.fromTag('zh-cmn')).toBe('zh-HK'); // still undeclared
+    // Ranked: naming Traditional this way counts, leaving it out does not.
+    expect(resolver.fromAcceptLanguage('zh-cmn-Hant-TW')).toBe('zh-HK');
+    expect(resolver.fromAcceptLanguage('zh-cmn-Hans-CN,zh-cmn;q=0.9')).toBeNull();
+    // An explicit script outranks the region behind it.
+    expect(resolver.fromTag('zh-Hans-HK')).toBeNull();
+    expect(resolver.fromTag('zh-Hant-CN')).toBe('zh-HK');
+    const both = ['zh-TW', 'zh-CN'] as const;
+    expect(matchLocale('zh-cmn-Hans-SG', both)).toBe('zh-CN');
+    expect(chineseGuard('simplified').classify('zh-Hant-CN')).toBe('unsupported');
+  });
+
   it('installs no guard when both scripts, or neither, are published', () => {
     expect(guardsFor(['zh-CN', 'zh-TW', 'en'])).toEqual([]);
     expect(guardsFor(['ko', 'en'])).toEqual([]);
@@ -97,6 +114,18 @@ describe('matching', () => {
     expect(matchLocale('zh-MO', supported, { guards: [] })).toBe('zh-Hant');
   });
 
+  it('reads underscore tags the way POSIX and Java write them', () => {
+    const resolver = createLocaleResolver({ supported: TRAD, fallback: 'ko' });
+    expect(resolver.fromTag('zh_TW')).toBe('zh-TW');
+    expect(resolver.fromTag('en_US')).toBe('en');
+    expect(resolver.fromTag('zh_CN')).toBeNull();
+    expect(resolver.fromLanguages(['zh_CN', 'zh', 'ko_KR'])).toBe('ko');
+    expect(resolver.fromAcceptLanguage('zh_CN,zh;q=0.9,en_US;q=0.8')).toBe('en');
+    // Whatever spelling you publish is what you get back.
+    expect(matchLocale('zh-TW', ['en_US', 'zh_TW'])).toBe('zh_TW');
+    expect(matchLocale('en-GB', ['en_US', 'zh_TW'])).toBe('en_US');
+  });
+
   it('returns null rather than guessing when nothing shares a base', () => {
     expect(matchLocale('is-IS', TRAD)).toBeNull();
   });
@@ -109,6 +138,14 @@ describe('parseAcceptLanguage', () => {
       'ja',
       'de',
     ]);
+  });
+
+  it('never promotes a malformed weight to first place', () => {
+    const tags = (h: string) => parseAcceptLanguage(h).map((e) => e.tag);
+    expect(tags('fr;q=0.8999, en;q=0.9')).toEqual(['en', 'fr']);
+    expect(tags('fr;q=.5, en;q=0.9')).toEqual(['en', 'fr']);
+    expect(tags('fr;q=0.0000, en;q=0.5')).toEqual(['en']);
+    expect(tags('en, fr;q=1.5')).toEqual(['en', 'fr']);
   });
 
   it('survives junk without throwing', () => {
@@ -162,6 +199,23 @@ describe('the precedence chain', () => {
 
   it('ignores a stored value that is no longer supported', () => {
     expect(resolver.resolve({ stored: 'xx-YY', acceptLanguage: 'fr' }).locale).toBe('fr');
+  });
+
+  it('falls through to the cookie when the stored value is unusable', () => {
+    for (const stored of ['', 'xx', 'zh-CN']) {
+      expect(resolver.resolve({ stored, cookieHeader: 'locale=ja' })).toMatchObject({
+        locale: 'ja',
+        source: 'stored',
+      });
+    }
+    expect(resolver.resolve({ stored: 'fr', cookieHeader: 'locale=ja' }).locale).toBe('fr');
+  });
+
+  it('reads cookies other code quoted or percent-encoded', () => {
+    const read = (cookieHeader: string) => resolver.resolve({ cookieHeader }).locale;
+    expect(read('locale="en"')).toBe('en');
+    expect(read('locale=zh%2DTW')).toBe('zh-TW');
+    expect(read('locale=%E0%A4%A')).toBe('ko'); // malformed: fallback, no throw
   });
 
   it('writes a year-long cookie', () => {

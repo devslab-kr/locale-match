@@ -43,6 +43,14 @@ React는 서버 마크업을 버립니다.
 올바르게 하는 대가는 전환 전 **폴백 언어 한 프레임**입니다. 그 한 프레임을 없애는
 방법은 더 영리한 훅이 아니라, **서버에서 확정해 `initial`로 넘기는 것**입니다.
 
+서버가 맞는 언어를 찾지 못해 폴백을 썼더라도 클라이언트는 알 수 없어
+`isFallback`이 false입니다. `resolve()`가 돌려준 `source`를 `initialSource`로 함께
+넘기면 바르게 보고합니다.
+
+`setLocale`은 선택을 `localStorage`에 저장하는데, 서버는 이 값을 읽을 수 없습니다.
+서버에서 로케일을 확정한다면 서버가 읽을 쿠키도 함께 쓰세요:
+`document.cookie = resolver.persistCookie(locale)`.
+
 `setLocale`은 지원하지 않는 값을 무시합니다 — 스크립트 가드가 거부하는 태그도
 포함이라, 실수로 넘긴 `zh-CN`이 번체 전용 사이트를 뒤집을 수 없습니다.
 
